@@ -75,7 +75,7 @@ kbd { font: 650 .93em var(--mono); color: #e9eeee; }
   #signal { width: min(47vw,240px); }
   .location { font-size: 11px; }
   .primary,.secondary { font-size: 13px; }
-  #stick,#touch-buttons { bottom: max(89px,calc(env(safe-area-inset-bottom) + 72px)); }
+  #stick,#touch-buttons { bottom: max(118px,calc(env(safe-area-inset-bottom) + 86px)); }
 }
 @media (max-height: 460px) {
   #overlay { align-items: flex-start; padding-block: 14px; }

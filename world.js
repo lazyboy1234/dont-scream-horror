@@ -595,14 +595,16 @@ export function makeFlashlight(scene,camera) {
   }
   const axis=new T.Vector3(0,-1,0);
   const center=new T.Vector3(), direction=new T.Vector3(), base=new T.Vector3(.465,-.315,-1.05);
-  function aim(t, strength, jitter=0, debugAngle=0) {
+  function aim(t, strength, jitter=0, debugAngle=0, focus=5.4) {
     camera.updateMatrixWorld();
     center.copy(base).applyMatrix4(camera.matrixWorld);
-    direction.set(-.106+debugAngle,.084,-1).applyQuaternion(camera.quaternion).normalize();
+    const depth=Math.max(1.10,focus+base.z);
+    direction.set(-base.x/depth+debugAngle,-base.y/depth,-1).applyQuaternion(camera.quaternion).normalize();
     lamp.position.copy(center);
     target.position.copy(center).addScaledVector(direction,18);
     target.updateMatrixWorld();
-    lamp.intensity=strength*100;
+    lamp.intensity=strength*100*T.MathUtils.clamp((focus-1.12)*.39,.46,1);
+    lamp.angle=T.MathUtils.lerp(.47,.34,T.MathUtils.smoothstep(focus,2.24,5.4));
     lens.emissiveIntensity=strength*1.65;
     handle.position.y=-.315+Math.sin(t*2.8)*.006+jitter*.019;
     for(const {fogCone,opacity} of flashlightFlares){

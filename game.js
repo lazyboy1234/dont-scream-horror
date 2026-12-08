@@ -535,7 +535,8 @@ function boot(render) {
       const buzz=(1-Math.max(0,Math.sin(elapsed*24.1)*Math.sin(elapsed*6.5)-.45)*(panic*.63+.12));
       const weak=charge<19?.49+charge/38:1;
       const power=flashlightOn && charge>0 ? (weak+.045*Math.sin(elapsed*7.59))*buzz : 0;
-      flashlight.aim(elapsed,power,Math.sin(bob)*footLift*12);
+      const range=lunge?T.MathUtils.clamp(monster.distanceTo(player),2.20,5.40):5.40;
+      flashlight.aim(elapsed,power,Math.sin(bob)*footLift*12,0,range);
       if(mode==='run')updateHud(now,hot);
     }else if(mode==='home' || mode==='setup'){
       const drift=now/1000;
