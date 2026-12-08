@@ -11,6 +11,7 @@ export class CampAudio {
     this.stream = null;
     this.source = null;
     this.calibrateTo = 0;
+    this.calibrated = false;
     this.roomSamples = [];
     this.threshold = 40;
     this.level = 0;
@@ -34,11 +35,13 @@ export class CampAudio {
     this.output.connect(this.volume).connect(context.destination);
     window.__cg05SoundSink?.(context,this.volume);
     this.loading=Promise.all(SAMPLES.map(async name=>{
-      const response=await fetch(new URL(`./audio/${name}.m4a`,import.meta.url));
-      if(!response.ok) throw new Error(`Could not load ${name}`);
-      this.buffers.set(name,await context.decodeAudioData(await response.arrayBuffer()));
+      try {
+        const response=await fetch(new URL(`./audio/${name}.m4a`,import.meta.url));
+        if(response.ok)this.buffers.set(name,await context.decodeAudioData(await response.arrayBuffer()));
+      } catch (_error) {
+        // A missing clip must not stop the other Foley or ambience from playing.
+      }
     }));
-    this.loading.catch(()=>{});
     context.resume().catch(()=>{});
     return context;
   }
@@ -51,6 +54,7 @@ export class CampAudio {
     this.source=null;
     this.analyser=null;
     this.mode='off';
+    this.calibrated=false;
     this.level=0;
     this.samples.fill(0);
   }
@@ -59,6 +63,7 @@ export class CampAudio {
     this.ensure();
     this.stopMic();
     this.mode='demo';
+    this.calibrated=true;
     this.level=18;
     this.threshold=40;
     this.demoUntil=0;
@@ -126,14 +131,13 @@ export class CampAudio {
     // Degree of signal above -85 dBFS; a browser cannot promise a calibrated SPL.
     const relative=clamp(85+20*Math.log10(Math.max(rms,1e-6)),0,85);
     this.level=this.level*.37+relative*.63;
-    if(now<this.calibrateTo){
+    if(!this.calibrated){
       if(now>this.calibrateTo-690)this.roomSamples.push(relative);
-      return false;
-    }
-    if(this.roomSamples.length){
+      if(now<this.calibrateTo || this.roomSamples.length<10)return false;
       this.roomSamples.sort((a,b)=>a-b);
       const quiet=this.roomSamples[Math.floor(this.roomSamples.length*.25)];
       this.threshold=clamp(quiet+14,34,78);
+      this.calibrated=true;
       this.roomSamples=[];
     }
     return this.level>=this.threshold;

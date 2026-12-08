@@ -49,13 +49,13 @@ function boot(render) {
   };
   resize(); window.addEventListener('resize',resize);
 
-  let mode='home', yaw=0, pitch=0, elapsed=0, lastFrame=0;
+  let mode='home', yaw=0, pitch=0, elapsed=0, lastFrame=0, activeAt=0;
   let charge=100, flashlightOn=true, threat=0, panic=0, noiseCount=0;
   let noticeTo=0, lastNoise=-10, loudSince=0, noiseLatched=false, peak=0;
   let stepTime=0, nextBreath=11, nextTwig=8, stepIndex=0, bob=0, footLift=0;
   let lastMeterAt=0, ambient=null, lunge=null, recentSounds=[];
   let nearest=null, collected=0, wasLocked=false, dragPointer=null, dragX=0, dragY=0;
-  let micRequesting=false, setupMessage=0, touchX=0, touchZ=0;
+  let micRequesting=false, setupMessage=0, touchX=0, touchZ=0, stickPointer=null;
   const keys=new Set();
   const taken=new Set();
   const player=new T.Vector2();
@@ -76,13 +76,14 @@ function boot(render) {
   function show(name) {
     mode=name;
     const inRun=name==='run';
+    if(inRun)activeAt=performance.now()-elapsed*1000;
     $('overlay').hidden=inRun;
     hud.root.hidden=!inRun && name!=='paused';
     $('controls').hidden=!inRun || !MOBILE;
     $('pause').hidden=!inRun || !MOBILE;
     $('touch-noise').hidden=sound.mode!=='demo';
     screens.forEach(screen=>{screen.hidden=screen.id!==name;});
-    if(name!=='run') {keys.clear();touchX=touchZ=0;dragPointer=null;}
+    if(name!=='run') {keys.clear();touchX=touchZ=0;dragPointer=stickPointer=null;}
     if(name==='setup') $('enable').focus();
     if(name==='paused') $('resume').focus();
     if(name==='result') $('replay').focus();
@@ -183,11 +184,6 @@ function boot(render) {
       });
       if(!connected || revision!==setupMessage)return;
       setupText('Stay quiet for a moment while we check the room.');
-      window.setTimeout(()=>{
-        if(revision!==setupMessage || mode!=='setup' || sound.mode!=='live')return;
-        setupText('Mic connected. Make a little noise to check the meter.');
-        $('start').disabled=false;
-      },900);
     } catch (_error) {
       if(revision!==setupMessage)return;
       setupText('Mic not available. You can still play in Demo Mic.');
@@ -200,7 +196,7 @@ function boot(render) {
   });
   $('demo').addEventListener('click',selectDemo);
   $('start').addEventListener('click',()=>{
-    if(micRequesting || sound.mode==='off')return;
+    if(micRequesting || !sound.calibrated)return;
     reset();
     show('run');
     lock();
@@ -299,6 +295,14 @@ function boot(render) {
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
   window.addEventListener('blur',()=>keys.clear());
   window.addEventListener('pagehide',exitAudio);
+  window.addEventListener('pageshow',event=>{
+    if(!event.persisted)return;
+    if(mode==='run' || mode==='paused' || mode==='setup'){
+      show('setup');
+      setupText('Re-enable your mic or choose Demo Mic to start a fresh run.');
+      $('start').disabled=true;
+    }
+  });
   document.addEventListener('pointerlockchange',()=>{
     const locked=document.pointerLockElement===render.domElement;
     if(!locked && wasLocked && mode==='run')pause();
@@ -313,7 +317,7 @@ function boot(render) {
     if(mode==='run' && document.pointerLockElement===render.domElement)look(event.movementX,event.movementY);
   });
   render.domElement.addEventListener('pointerdown',event=>{
-    if(mode!=='run' || document.pointerLockElement)return;
+    if(mode!=='run' || document.pointerLockElement || dragPointer!==null)return;
     dragPointer=event.pointerId;dragX=event.clientX;dragY=event.clientY;
     render.domElement.setPointerCapture(event.pointerId);
   });
@@ -322,7 +326,9 @@ function boot(render) {
     look(event.clientX-dragX,event.clientY-dragY);
     dragX=event.clientX;dragY=event.clientY;
   });
-  for(const eventName of ['pointercancel','pointerup'])render.domElement.addEventListener(eventName,()=>{dragPointer=null;});
+  for(const eventName of ['pointercancel','pointerup','lostpointercapture']){
+    render.domElement.addEventListener(eventName,event=>{if(event.pointerId===dragPointer)dragPointer=null;});
+  }
   setupTouch();
   function setupTouch(){
     if(!MOBILE)return;
@@ -335,10 +341,20 @@ function boot(render) {
       touchX=x/size; touchZ=-z/size;
       dot.style.transform=`translate(${touchX*32}px,${-touchZ*32}px)`;
     }
-    stick.addEventListener('pointerdown',event=>{stick.setPointerCapture(event.pointerId);move(event);});
-    stick.addEventListener('pointermove',event=>{if(stick.hasPointerCapture(event.pointerId))move(event);});
+    stick.addEventListener('pointerdown',event=>{
+      if(stickPointer!==null)return;
+      stickPointer=event.pointerId;
+      stick.setPointerCapture(event.pointerId);
+      move(event);
+    });
+    stick.addEventListener('pointermove',event=>{if(event.pointerId===stickPointer)move(event);});
     for(const eventName of ['pointercancel','pointerup','lostpointercapture']){
-      stick.addEventListener(eventName,()=>{touchX=touchZ=0;dot.style.transform='';});
+      stick.addEventListener(eventName,event=>{
+        if(event.pointerId!==stickPointer)return;
+        stickPointer=null;
+        touchX=touchZ=0;
+        dot.style.transform='';
+      });
     }
     $('touch-light').addEventListener('click',()=>{flashlightOn=!flashlightOn;});
     $('touch-noise').addEventListener('click',()=>sound.testNoise(performance.now()));
@@ -378,9 +394,15 @@ function boot(render) {
     record('noise detected');
     const approach=monster.distanceTo(player)>9 ? 7.1:5.4;
     placeNear(approach,noiseCount%2?.085:-.16);
-    lunge={start:elapsed,called:false};
+    lunge={start:elapsed,called:false,resolved:false};
     fx('heart',.9);
     fx('twig',.61,{pan:noiseCount%2?.65:-.60});
+  }
+
+  function clearStrikePath(){
+    return [.12,.25,.38,.51,.64,.77,.90].every(t=>
+      clearAt(T.MathUtils.lerp(monster.x,player.x,t),T.MathUtils.lerp(monster.y,player.y,t),.08)
+    );
   }
 
   function updateStalker(dt){
@@ -400,7 +422,10 @@ function boot(render) {
         fx('strike',.89,{pan:soundPan({x:monster.x,z:monster.y})});
         record('lunge');
       }
-      if(age>2.12 && age<2.13+dt && distanceBefore<3.05 && noiseCount>=3){finish(false);return;}
+      if(age>=2.12 && !lunge.resolved){
+        lunge.resolved=true;
+        if(distanceBefore<3.05 && noiseCount>=3 && clearStrikePath()){finish(false);return;}
+      }
       if(age>2.42){placeNear(12.7,2.22);lunge=null;}
     }else{
       const desired=elapsed<12?11.5:9.3;
@@ -417,7 +442,7 @@ function boot(render) {
         }
         stride=.49;
       }
-      if(distanceBefore<1.7 && elapsed>8){fx('strike',.78);finish(false);return;}
+      if(distanceBefore<1.7 && elapsed>8 && clearStrikePath()){fx('strike',.78);finish(false);return;}
       if(elapsed>nextTwig){
         fx('twig',.31,{pan:soundPan({x:monster.x,z:monster.y})});
         nextTwig=elapsed+9.6+Math.sin(elapsed*.41)*3.1;
@@ -489,7 +514,7 @@ function boot(render) {
     lastFrame=now;
     const hot=sound.meter(now);
     if(mode==='run'){
-      elapsed+=dt;
+      elapsed=Math.max(elapsed,(now-activeAt)/1000);
       if(hot){
         loudSince+=dt;
         peak=elapsed-lastNoise<1.72?Math.max(peak,sound.level):sound.level;
@@ -520,7 +545,13 @@ function boot(render) {
       stalker.body.rotation.y=Math.atan2(camera.position.x-stalker.body.position.x,camera.position.z-stalker.body.position.z);
       stalker.pose(drift,.0,0);
       flashlight.aim(drift,mode==='home'?.48:.33,0);
-      if(mode==='setup' && now-lastMeterAt>32){drawMeter(WAVEFORMS[1],hot);lastMeterAt=now;}
+      if(mode==='setup' && now-lastMeterAt>32){
+        if(sound.mode==='live' && sound.calibrated && $('start').disabled){
+          setupText('Mic connected. Make a little noise to check the meter.');
+          $('start').disabled=false;
+        }
+        drawMeter(WAVEFORMS[1],hot);lastMeterAt=now;
+      }
     }else if(mode==='result'){
       flashlight.aim(now/1000,.60,0);
     }
