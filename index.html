@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061014">
+  <meta name="description" content="A first-person horror game that hears you through your mic. Find three batteries and keep quiet until the radio works.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <title>DON’T SCREAM — Camp Relay</title>
+</head>
+<body>
+  <main id="game" aria-label="Don’t Scream: Camp Relay">
+    <div id="film" aria-hidden="true"></div>
+    <div id="damage" aria-hidden="true"></div>
+    <div id="hud" hidden>
+      <div id="clock"><b id="time">12:00 AM</b><span id="remaining">01:30</span></div>
+      <div id="objective"><span>Objective</span><b id="objective-name">Reach Radio Tower (0/3)</b><i id="objective-distance"></i></div>
+      <div id="aim" aria-hidden="true"></div>
+      <div id="prompt" hidden></div>
+      <div id="notice" aria-live="polite"></div>
+      <div id="signal" class="meter">
+        <div class="meter-head"><span id="mic-mode">DEMO MIC</span><strong id="mic-level">18 dB</strong></div>
+        <canvas class="wave" id="wave" width="320" height="40" aria-hidden="true"></canvas>
+        <span class="threshold" id="mic-alert">QUIET</span>
+      </div>
+      <div id="torch"><span>FLASHLIGHT</span><div><i id="charge"></i></div><b id="percent">100%</b></div>
+      <button id="pause" type="button" aria-label="Pause" hidden>Ⅱ</button>
+    </div>
+    <div id="controls" hidden>
+      <div id="stick" aria-label="Move"><i></i></div>
+      <div id="touch-buttons">
+        <button type="button" id="touch-light">Light</button><button type="button" id="touch-noise" hidden>Noise</button>
+        <button type="button" id="touch-action">Use</button>
+      </div>
+    </div>
+    <div id="overlay">
+      <section class="panel" id="home" aria-labelledby="title">
+        <div class="location"><i></i> CAMP RELAY <span>/</span> 12:00 AM</div>
+        <h1 id="title">DON’T<br>SCREAM<span>.</span></h1>
+        <p>Three batteries. One radio tower.<br>Whatever’s out there can hear you.</p>
+        <button class="primary" id="play" type="button" disabled>Loading forest…</button>
+        <div class="keys" id="desktop-keys"><span><kbd>WASD</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>F</kbd> Light</span><span><kbd>E</kbd> Use</span><span><kbd>Esc</kbd> Pause</span></div>
+      </section>
+      <section class="panel" id="setup" aria-labelledby="setup-title" hidden>
+        <div class="location"><i></i> CHECK YOUR SIGNAL</div>
+        <h2 id="setup-title">Stay quiet.</h2>
+        <p>Your mic is measured in this tab, never recorded or uploaded. Get loud and it comes closer.</p>
+        <div class="meter setup-meter">
+          <div class="meter-head"><span id="setup-mode">MIC OFF</span><strong id="setup-level">— dB</strong></div>
+          <canvas class="wave" id="setup-wave" width="320" height="40" aria-hidden="true"></canvas>
+          <span class="threshold" id="setup-alert">WAITING</span>
+        </div>
+        <p id="mic-description" role="status">Allow your microphone, or play without one.</p>
+        <div class="choices"><button class="secondary" id="enable" type="button">Enable microphone</button><button class="secondary" id="demo" type="button">Demo Mic / Spacebar Noise Test</button></div>
+        <button class="primary" id="start" type="button" disabled>Enter forest <span aria-hidden="true">↗</span></button>
+      </section>
+      <section class="panel" id="paused" aria-labelledby="pause-title" hidden>
+        <div class="location"><i></i> CAMP RELAY</div><h2 id="pause-title">Paused.</h2>
+        <button class="primary" id="resume" type="button">Resume</button>
+        <button class="secondary" id="leave" type="button">End run</button>
+      </section>
+      <section class="panel" id="result" aria-labelledby="result-title" hidden>
+        <div id="result-marker" class="location"><i></i> CAMP RELAY</div>
+        <h2 id="result-title"></h2><p id="result-copy"></p>
+        <button class="primary" id="replay" type="button">Play again <span aria-hidden="true">↗</span></button>
+      </section>
+    </div>
+    <noscript>Enable JavaScript to play Don't Scream.</noscript>
+  </main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
